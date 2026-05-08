@@ -1,0 +1,462 @@
+{
+  "name": "AI Research Automation System",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "5bf0c46b-b76d-462e-98e1-c469fb1fc525",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a0c358a4-36f4-4f95-a772-fc2321293462",
+              "name": "topic",
+              "value": "AI automation trends",
+              "type": "string"
+            },
+            {
+              "id": "7a44e20c-7bd9-41bd-8588-029bb59aeb1b",
+              "name": "audience",
+              "value": "technical lead",
+              "type": "string"
+            },
+            {
+              "id": "0fd36d9c-baa6-45cf-b667-c96953aaec51",
+              "name": "priority",
+              "value": "high",
+              "type": "string"
+            },
+            {
+              "id": "7bfcec7c-183d-4ece-b1b0-27fdb8c9c95b",
+              "name": "timestamp",
+              "value": "={{ new Date().toISOString() }}",
+              "type": "string"
+            },
+            {
+              "id": "235dfbe6-39a8-4b81-a103-f45eca8e8556",
+              "name": "request_id",
+              "value": "={{ $json.topic?.replace(/\\s+/g, '_') + '_' + Date.now() }}",
+              "type": "string"
+            },
+            {
+              "id": "c9550191-7fa8-4ad0-a23b-a74f8b55a910",
+              "name": "",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        208,
+        0
+      ],
+      "id": "738a829c-b61e-4e0d-b363-d869270976ba",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=AIzaSyDS6vMXqnKwD1ZpnK25XOPEWJkq3RUnzxc",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": " application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"contents\": [\n    {\n      \"parts\": [\n        {\n          \"text\": \"Research the topic 'AI automation trends' for a technical lead audience. Return a JSON array of exactly 3 findings. Each finding must have: title (string), source (string), summary (string), confidence_score (number 0 to 1). Return ONLY the JSON array, no extra text.\"\n        }\n      ]\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        368,
+        0
+      ],
+      "id": "0e7e8dbe-4216-4ec3-b7ff-80cda2f7feb8",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nconst rawText = response.candidates[0].content.parts[0].text;\n\n// Clean the markdown json fences\nlet cleanText = rawText\n  .replace(/```json\\n?/g, '')\n  .replace(/```\\n?/g, '')\n  .trim();\n\nconst findings = JSON.parse(cleanText);\n\nreturn findings.map(item => ({\n  json: {\n    title: item.title,\n    source: item.source,\n    summary: item.summary,\n    confidence_score: item.confidence_score,\n    topic: \"AI automation trends\",\n    audience: \"technical lead\",\n    priority: \"high\",\n    request_id: \"AI_automation_trends_\" + Date.now()\n  }\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        576,
+        0
+      ],
+      "id": "713b763a-7b0e-4543-ada3-07bc8f1a7a97",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "185fcded-49ef-4398-9c84-10281c466825",
+              "leftValue": "={{ $json.confidence_score }}",
+              "rightValue": 0.7,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        768,
+        0
+      ],
+      "id": "86b20165-72ff-4d47-874c-04d088ffb93c",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "jsCode": "const key = 'seen_' + $json.request_id + '_' + $json.title.substring(0, 20).replace(/\\s+/g, '_');\nconst store = $getWorkflowStaticData('global');\n\nif (store[key]) {\n  return [{ json: { ...$json, is_duplicate: true } }];\n} else {\n  store[key] = true;\n  return [{ json: { ...$json, is_duplicate: false } }];\n}"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1152,
+        400
+      ],
+      "id": "35e81d30-736a-4772-82e3-1c5209a67feb",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"contents\": [\n    {\n      \"parts\": [\n        {\n          \"text\": \"You are an AI decision maker. Given this research finding:\\nTitle: {{ $json.title }}\\nSummary: {{ $json.summary }}\\nConfidence: {{ $json.confidence_score }}\\nAudience: {{ $json.audience }}\\nPriority: {{ $json.priority }}\\n\\nDecide what action to take. Respond ONLY with this exact JSON format, no extra text:\\n{\\\"decision\\\": \\\"send\\\", \\\"reason\\\": \\\"brief reason here\\\", \\\"email_subject\\\": \\\"subject line here\\\", \\\"key_insight\\\": \\\"main insight here\\\"}\\n\\nDecision must be exactly one of: send, ignore, escalate\"\n        }\n      ]\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -464,
+        144
+      ],
+      "id": "5d3e131b-104c-4a22-bfc4-593ff28c282e",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nconst rawText = response.candidates[0].content.parts[0].text;\n\nlet cleanText = rawText\n  .replace(/```json\\n?/g, '')\n  .replace(/```\\n?/g, '')\n  .trim();\n\nconst decision = JSON.parse(cleanText);\n\nconst prevData = $('Code in JavaScript1').first().json;\n\nreturn [{\n  json: {\n    ...prevData,\n    decision: decision.decision,\n    reason: decision.reason,\n    email_subject: decision.email_subject,\n    key_insight: decision.key_insight\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -240,
+        208
+      ],
+      "id": "b86d7292-ccf8-40c1-9182-7c169ef26117",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.decision }}",
+                    "rightValue": "send",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "c1c19780-6d65-4a0c-a90d-dd83b0d055f2"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "23f1f0ae-8666-4ede-b96b-80bc243dab31",
+                    "leftValue": "={{ $json.decision }}",
+                    "rightValue": "ignore",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "d3adb333-f1bc-4e7b-bc41-3e45f3849c31",
+                    "leftValue": "={{ $json.decision }}",
+                    "rightValue": "escalate",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        -80,
+        384
+      ],
+      "id": "a250afcb-edcb-4016-ace8-5b9aa35ef1c1",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "sendTo": "amnakhan5652@gmail.com",
+        "subject": "={{ $json.email_subject }}",
+        "message": "=<h2>Research Report: {{ $json.topic }}</h2> <p><b>Audience:</b> {{ $json.audience }} | <b>Priority:</b> {{ $json.priority }}</p> <hr> <h3>{{ $json.title }}</h3> <p><b>Source:</b> {{ $json.source }}</p> <p><b>Summary:</b> {{ $json.summary }}</p> <p><b>Key Insight:</b> {{ $json.key_insight }}</p> <p><b>Confidence Score:</b> {{ $json.confidence_score }}</p> <p><b>AI Decision:</b> {{ $json.decision }}</p> <p><b>Reason:</b> {{ $json.reason }}</p> <hr> <small>Generated: {{ $now }} | ID: {{ $json.request_id }}</small>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        176,
+        160
+      ],
+      "id": "bc629c21-3e88-45cc-abff-595beef8f9f6",
+      "name": "Send a message",
+      "webhookId": "80da9f32-6427-48dc-bb55-339991623a89",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    timestamp: new Date().toISOString(),\n    request_id: $json.request_id,\n    topic: $json.topic,\n    title: $json.title,\n    confidence_score: $json.confidence_score,\n    decision: $json.decision,\n    is_duplicate: $json.is_duplicate || false,\n    priority: $json.priority,\n    email_sent_to: \"amnakhan5652@gmail.com\",\n    status: \"completed\"\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        608,
+        272
+      ],
+      "id": "10a51de5-20b2-41cd-8b44-6cb1ad16e55c",
+      "name": "Code in JavaScript3"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code in JavaScript3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code in JavaScript3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code in JavaScript3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "2a4c133d-cc3e-4a9a-a2e1-0d9fefe74133",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "99f3bd46539e4f5a098fdfd629bfb37ad8fdeb2f5c7133b480e5b736171e37f4"
+  },
+  "id": "7x7VPPAbxz7RqaiA",
+  "tags": []
+}
